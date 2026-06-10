@@ -107,6 +107,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let reloadItem = NSMenuItem(title: "Reload", action: #selector(ViewerWindowController.reloadAction(_:)), keyEquivalent: "r")
         fileMenu.addItem(reloadItem)
 
+        // Edit menu（テキスト選択・コピーを有効化）。
+        // target を設定せず first responder（WKWebView）に解決させる。
+        let editMenuItem = NSMenuItem()
+        mainMenu.addItem(editMenuItem)
+        let editMenu = NSMenu(title: "Edit")
+        editMenuItem.submenu = editMenu
+        editMenu.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        editMenu.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        editMenu.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        editMenu.addItem(NSMenuItem.separator())
+        editMenu.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+
         // View menu (zoom)
         let viewMenuItem = NSMenuItem()
         mainMenu.addItem(viewMenuItem)
