@@ -1,0 +1,10 @@
+# macOS
+.DS_Store
+
+# ビルド成果物（Releases に添付するためリポジトリには含めない）
+MarkdownViewer.app/
+*.app.zip
+*.zip
+
+# 一時生成物
+*.iconset
