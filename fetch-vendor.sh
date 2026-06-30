@@ -4,7 +4,9 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-V_MARKED="12.0.2"
+# marked は JavaScriptCore 上で文書サイズに対し O(n²)（583KB の md で 19 秒）のため
+# markdown-it を使う（同じ入力が 63ms）。
+V_MARKDOWNIT="14.1.0"
 V_MERMAID="11.4.1"
 V_HLJS="11.10.0"
 V_GHCSS="5.8.1"
@@ -12,8 +14,8 @@ V_GHCSS="5.8.1"
 DEST="Resources/vendor"
 mkdir -p "$DEST"
 
-echo "marked@${V_MARKED}"
-curl -fsSL "https://cdn.jsdelivr.net/npm/marked@${V_MARKED}/marked.min.js" -o "$DEST/marked.min.js"
+echo "markdown-it@${V_MARKDOWNIT}"
+curl -fsSL "https://cdn.jsdelivr.net/npm/markdown-it@${V_MARKDOWNIT}/dist/markdown-it.min.js" -o "$DEST/markdown-it.min.js"
 echo "mermaid@${V_MERMAID}"
 curl -fsSL "https://cdn.jsdelivr.net/npm/mermaid@${V_MERMAID}/dist/mermaid.min.js" -o "$DEST/mermaid.min.js"
 echo "highlight.js@${V_HLJS}"

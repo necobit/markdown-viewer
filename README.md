@@ -3,7 +3,7 @@
 Finder で `.md` ファイルをダブルクリックすると、整形された Markdown を表示するネイティブ macOS アプリ。**Mermaid 図**・**画像**・**コードハイライト**・**ダークモード**・**保存時の自動リロード**に対応。
 
 - ネイティブ Swift (AppKit) + WKWebView 製。軽量・高速起動。
-- 描画は `marked.js`（Markdown→HTML）と `mermaid.js`（図）。JS/CSS はアプリ内に同梱し**完全オフライン**で動作。
+- 描画は `markdown-it`（Markdown→HTML）と `mermaid.js`（図）。JS/CSS はアプリ内に同梱し**完全オフライン**で動作。
 - GitHub 風スタイル（`github-markdown-css` + `highlight.js`）。
 
 ## インストール
@@ -14,7 +14,7 @@ Finder で `.md` ファイルをダブルクリックすると、整形された
 2. 解凍して `MarkdownViewer.app` を「アプリケーション」フォルダへドラッグ
 3. 初回のみ **右クリック →「開く」**（アドホック署名のため Gatekeeper の警告が出ます。一度許可すれば以後はダブルクリックで開けます）
 
-> 依存ライブラリ（marked / mermaid / highlight.js / CSS）はアプリ内に同梱され、**ネットワーク通信なし**で動作します。
+> 依存ライブラリ（markdown-it / mermaid / highlight.js / CSS）はアプリ内に同梱され、**ネットワーク通信なし**で動作します。
 
 ### B. ソースからビルドする
 
@@ -60,7 +60,7 @@ fetch-vendor.sh      JS/CSS ライブラリ取得
 set-default-app.sh   .md のデフォルトアプリ設定
 Info.plist           ドキュメントタイプ（.md）宣言
 Sources/             Swift ソース
-Resources/vendor/    同梱する marked / mermaid / highlight.js / CSS
+Resources/vendor/    同梱する markdown-it / mermaid / highlight.js / CSS
 sample/              動作確認用サンプル
 ```
 

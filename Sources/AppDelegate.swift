@@ -66,6 +66,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller.showWindow()
     }
 
+    // MARK: - Find（キーウィンドウの ViewerWindowController に転送）
+
+    private func keyViewerController() -> ViewerWindowController? {
+        NSApp.keyWindow?.delegate as? ViewerWindowController
+    }
+
+    @objc func performFindAction(_ sender: Any?) {
+        keyViewerController()?.showFindBar()
+    }
+
+    @objc func findNextMenuAction(_ sender: Any?) {
+        keyViewerController()?.findNextAction(sender)
+    }
+
+    @objc func findPrevMenuAction(_ sender: Any?) {
+        keyViewerController()?.findPrevAction(sender)
+    }
+
     @objc private func openDocumentPanel() {
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = true
@@ -118,6 +136,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         editMenu.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
         editMenu.addItem(NSMenuItem.separator())
         editMenu.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        editMenu.addItem(NSMenuItem.separator())
+        // Find は AppDelegate を経由してキーウィンドウの ViewerWindowController に転送する。
+        let findItem = NSMenuItem(title: "Find…", action: #selector(performFindAction(_:)), keyEquivalent: "f")
+        findItem.target = self
+        editMenu.addItem(findItem)
+        let findNextItem = NSMenuItem(title: "Find Next", action: #selector(findNextMenuAction(_:)), keyEquivalent: "g")
+        findNextItem.target = self
+        editMenu.addItem(findNextItem)
+        let findPrevItem = NSMenuItem(title: "Find Previous", action: #selector(findPrevMenuAction(_:)), keyEquivalent: "g")
+        findPrevItem.keyEquivalentModifierMask = [.command, .shift]
+        findPrevItem.target = self
+        editMenu.addItem(findPrevItem)
 
         // View menu (zoom)
         let viewMenuItem = NSMenuItem()

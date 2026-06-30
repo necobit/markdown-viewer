@@ -22,7 +22,7 @@ enum MarkdownRenderer {
     ///   - isDark: 現在ダーク外観かどうか（Mermaid テーマの出し分けに使用）
     ///   - initialScroll: 描画後に復元するスクロール位置（px）
     static func html(markdown: String, isDark: Bool, initialScroll: Double) -> String {
-        let marked = vendor("marked.min.js")
+        let markdownIt = vendor("markdown-it.min.js")
         let mermaid = vendor("mermaid.min.js")
         let hljs = vendor("highlight.min.js")
         let githubCSS = vendor("github-markdown.css")
@@ -65,11 +65,17 @@ enum MarkdownRenderer {
         .markdown-body .mdv-error { color: #cf222e; white-space: pre-wrap; font-family: ui-monospace, monospace; }
         @media (prefers-color-scheme: dark) { .markdown-body .mdv-error { color: #ff7b72; } }
         @media (max-width: 767px) { .markdown-body { padding: 16px; } }
+        mark.mdv-find { background: #ffe066; color: inherit; padding: 0; border-radius: 2px; }
+        mark.mdv-find-current { background: #ff9f1a; outline: 2px solid #d97700; outline-offset: 1px; }
+        @media (prefers-color-scheme: dark) {
+          mark.mdv-find { background: #6b5300; color: inherit; }
+          mark.mdv-find-current { background: #c87a00; outline-color: #ffae42; }
+        }
         </style>
         </head>
         <body>
         <article class="markdown-body" id="content"></article>
-        <script nonce="\(nonce)">\(marked)</script>
+        <script nonce="\(nonce)">\(markdownIt)</script>
         <script nonce="\(nonce)">\(hljs)</script>
         <script nonce="\(nonce)">\(mermaid)</script>
         <script nonce="\(nonce)">
@@ -81,8 +87,10 @@ enum MarkdownRenderer {
           var content = document.getElementById('content');
 
           try {
-            marked.setOptions({ gfm: true, breaks: false });
-            content.innerHTML = marked.parse(md);
+            // marked は JavaScriptCore 上で O(n²) になり大きい文書で白画面が続くため
+            // markdown-it を使用。html: true / linkify: true で marked(gfm) と挙動を揃える。
+            var parser = markdownit({ html: true, linkify: true, breaks: false });
+            content.innerHTML = parser.render(md);
           } catch (e) {
             content.innerHTML = '<pre class="mdv-error">Markdown parse error: ' + (e && e.message ? e.message : e) + '</pre>';
             restoreScroll();
@@ -125,6 +133,120 @@ enum MarkdownRenderer {
               requestAnimationFrame(function () { window.scrollTo(0, initialScroll); });
             }
           }
+
+          // ページ内検索 API。Swift 側から window.mdvFind.find / clear を呼び出す。
+          window.mdvFind = (function () {
+            var marks = [];
+            var current = -1;
+            var savedQuery = '';
+
+            function escapeRegExp(s) {
+              return s.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&');
+            }
+
+            function isExcluded(el) {
+              for (var n = el; n; n = n.parentNode) {
+                if (n.nodeType !== 1) continue;
+                var tag = n.tagName;
+                if (tag === 'SCRIPT' || tag === 'STYLE') return true;
+                if (n.classList && n.classList.contains('mermaid')) return true;
+              }
+              return false;
+            }
+
+            function clear() {
+              for (var i = 0; i < marks.length; i++) {
+                var m = marks[i];
+                var p = m.parentNode;
+                if (!p) continue;
+                while (m.firstChild) p.insertBefore(m.firstChild, m);
+                p.removeChild(m);
+                p.normalize();
+              }
+              marks = [];
+              current = -1;
+              savedQuery = '';
+            }
+
+            function highlightAll(query) {
+              clear();
+              if (!query) return 0;
+              savedQuery = query;
+              var root = document.getElementById('content');
+              if (!root) return 0;
+              var re = new RegExp(escapeRegExp(query), 'gi');
+              var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+                acceptNode: function (node) {
+                  if (!node.nodeValue) return NodeFilter.FILTER_REJECT;
+                  if (isExcluded(node.parentNode)) return NodeFilter.FILTER_REJECT;
+                  return NodeFilter.FILTER_ACCEPT;
+                }
+              });
+              var nodes = [];
+              var n;
+              while ((n = walker.nextNode())) nodes.push(n);
+              for (var i = 0; i < nodes.length; i++) {
+                var tn = nodes[i];
+                var text = tn.nodeValue;
+                re.lastIndex = 0;
+                var frag = null;
+                var lastIndex = 0;
+                var local = [];
+                var m;
+                while ((m = re.exec(text)) !== null) {
+                  if (!frag) frag = document.createDocumentFragment();
+                  if (m.index > lastIndex) {
+                    frag.appendChild(document.createTextNode(text.slice(lastIndex, m.index)));
+                  }
+                  var mk = document.createElement('mark');
+                  mk.className = 'mdv-find';
+                  mk.textContent = m[0];
+                  frag.appendChild(mk);
+                  local.push(mk);
+                  lastIndex = m.index + m[0].length;
+                  if (m[0].length === 0) re.lastIndex++;
+                }
+                if (frag) {
+                  if (lastIndex < text.length) {
+                    frag.appendChild(document.createTextNode(text.slice(lastIndex)));
+                  }
+                  tn.parentNode.replaceChild(frag, tn);
+                  for (var k = 0; k < local.length; k++) marks.push(local[k]);
+                }
+              }
+              return marks.length;
+            }
+
+            function setCurrent(i) {
+              for (var k = 0; k < marks.length; k++) {
+                marks[k].classList.toggle('mdv-find-current', k === i);
+              }
+              current = i;
+              var t = marks[i];
+              if (t && t.scrollIntoView) {
+                t.scrollIntoView({ block: 'center', inline: 'nearest' });
+              }
+            }
+
+            function find(query, backwards) {
+              if (query !== savedQuery) {
+                highlightAll(query);
+                current = -1;
+              }
+              if (marks.length === 0) return { total: 0, index: 0 };
+              if (current < 0) {
+                current = 0;
+              } else {
+                current = backwards
+                  ? (current - 1 + marks.length) % marks.length
+                  : (current + 1) % marks.length;
+              }
+              setCurrent(current);
+              return { total: marks.length, index: current + 1 };
+            }
+
+            return { find: find, clear: clear };
+          })();
         })();
         </script>
         </body>
